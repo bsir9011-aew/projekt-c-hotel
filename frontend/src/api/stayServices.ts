@@ -111,3 +111,22 @@ export function cancelStayService(
     },
   )
 }
+
+export function rescheduleStayService(
+  reservationId: string,
+  serviceId: string,
+  scheduledAt: string,
+): Promise<StayService> {
+  return apiRequest<StayService>(
+    `/reservations/${encodeURIComponent(reservationId)}/services/${encodeURIComponent(serviceId)}/reschedule`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ scheduledAt }),
+    },
+  )
+}

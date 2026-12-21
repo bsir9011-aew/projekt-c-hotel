@@ -12,6 +12,7 @@ import ReservationCheckOut from './ReservationCheckOut'
 import ServiceSlotBooking from './ServiceSlotBooking'
 import ExtraServiceForm from './ExtraServiceForm'
 import ServiceCancel from './ServiceCancel'
+import ServiceReschedule from './ServiceReschedule'
 import {
   reservationStatusLabels,
   reservationSourceLabels,
@@ -43,9 +44,12 @@ function ServiceCard({
   isBooking,
   canCancel,
   isCancelling,
+  canReschedule,
+  isRescheduling,
   disabled,
   onStartBooking,
   onStartCancel,
+  onStartReschedule,
   children,
 }: {
   service: StayService
@@ -54,9 +58,12 @@ function ServiceCard({
   isBooking?: boolean
   canCancel?: boolean
   isCancelling?: boolean
+  canReschedule?: boolean
+  isRescheduling?: boolean
   disabled?: boolean
   onStartBooking?: () => void
   onStartCancel?: () => void
+  onStartReschedule?: () => void
   children?: React.ReactNode
 }) {
   return (
@@ -102,7 +109,7 @@ function ServiceCard({
         </p>
       )}
 
-      {canBook && !isBooking && !isCancelling && (
+      {canBook && !isBooking && !isCancelling && !isRescheduling && (
         <button
           type="button"
           className="secondary-button"
@@ -115,7 +122,18 @@ function ServiceCard({
         </button>
       )}
 
-      {canCancel && !isBooking && !isCancelling && (
+      {canReschedule && !isBooking && !isCancelling && !isRescheduling && (
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={disabled}
+          onClick={onStartReschedule}
+        >
+          Przenieś termin
+        </button>
+      )}
+
+      {canCancel && !isBooking && !isCancelling && !isRescheduling && (
         <button
           type="button"
           className="danger-button"
@@ -158,6 +176,11 @@ export default function ReservationDetails({
   const [serviceAdded, setServiceAdded] = useState(false)
   const [cancellingServiceId, setCancellingServiceId] = useState<string | null>(null)
   const [serviceCancelFeedback, setServiceCancelFeedback] = useState<{
+    kind: 'success' | 'warning'
+    text: string
+  } | null>(null)
+  const [reschedulingServiceId, setReschedulingServiceId] = useState<string | null>(null)
+  const [serviceRescheduleFeedback, setServiceRescheduleFeedback] = useState<{
     kind: 'success' | 'warning'
     text: string
   } | null>(null)
@@ -205,6 +228,8 @@ export default function ReservationDetails({
   }, [reservationId, retry, onSessionExpired])
 
   function reload() {
+    setReschedulingServiceId(null)
+    setServiceRescheduleFeedback(null)
     setCancellingServiceId(null)
     setServiceCancelFeedback(null)
     setExtraServiceOpen(false)
@@ -221,6 +246,41 @@ export default function ReservationDetails({
     setSaved(false)
     setState({ kind: 'loading' })
     setRetry(previous => previous + 1)
+  }
+
+  function handleServiceRescheduled(
+    updatedService: StayService,
+    oldSlotRetryPending: boolean,
+  ) {
+    setState(previous => {
+      if (previous.kind !== 'ready') return previous
+      return {
+        kind: 'ready',
+        reservation: {
+          ...previous.reservation,
+          services: previous.reservation.services.map(item =>
+            item.id === updatedService.id ? updatedService : item,
+          ),
+        },
+      }
+    })
+    setReschedulingServiceId(null)
+    setServiceAdded(false)
+    setServiceBooked(false)
+    setServiceCancelFeedback(null)
+    onUpdated?.()
+
+    if (oldSlotRetryPending) {
+      setServiceRescheduleFeedback({
+        kind: 'warning',
+        text: 'Nowy termin został zarezerwowany, ale anulowanie poprzedniego terminu oczekuje na ponowienie.',
+      })
+    } else {
+      setServiceRescheduleFeedback({
+        kind: 'success',
+        text: 'Termin usługi został przeniesiony.',
+      })
+    }
   }
 
   function handleServiceCancelled(updatedService: StayService) {
@@ -470,6 +530,19 @@ export default function ReservationDetails({
                 </p>
               )}
 
+              {serviceRescheduleFeedback && (
+                <p
+                  role="status"
+                  className={
+                    serviceRescheduleFeedback.kind === 'warning'
+                      ? 'partner-warning'
+                      : 'success-message'
+                  }
+                >
+                  {serviceRescheduleFeedback.text}
+                </p>
+              )}
+
               {(reservation.status === 'CONFIRMED' ||
                 reservation.status === 'CHECKED_IN') &&
                 !editing &&
@@ -478,7 +551,8 @@ export default function ReservationDetails({
                 !checkOutOpen &&
                 !extraServiceOpen &&
                 bookingServiceId === null &&
-                cancellingServiceId === null && (
+                cancellingServiceId === null &&
+                reschedulingServiceId === null && (
                   <button
                     type="button"
                     className="secondary-button"
@@ -487,6 +561,7 @@ export default function ReservationDetails({
                       setServiceAdded(false)
                       setServiceBooked(false)
                       setServiceCancelFeedback(null)
+                      setServiceRescheduleFeedback(null)
                       setExtraServiceOpen(true)
                     }}
                   >
@@ -527,6 +602,10 @@ export default function ReservationDetails({
                       (service.status === 'TO_ORDER' ||
                         service.status === 'REJECTED') &&
                       noOtherPanel
+                    const canReschedule =
+                      isOpenStay &&
+                      service.status === 'CONFIRMED' &&
+                      noOtherPanel
                     const canCancel =
                       isOpenStay &&
                       (service.status === 'CONFIRMED' ||
@@ -536,9 +615,11 @@ export default function ReservationDetails({
                       noOtherPanel
                     const isBooking = bookingServiceId === service.id
                     const isCancelling = cancellingServiceId === service.id
+                    const isRescheduling = reschedulingServiceId === service.id
                     const otherServiceActive =
                       (bookingServiceId !== null && !isBooking) ||
-                      (cancellingServiceId !== null && !isCancelling)
+                      (cancellingServiceId !== null && !isCancelling) ||
+                      (reschedulingServiceId !== null && !isRescheduling)
 
                     return (
                       <ServiceCard
@@ -547,6 +628,8 @@ export default function ReservationDetails({
                         currency={reservation.currency}
                         canBook={canBook}
                         isBooking={isBooking}
+                        canReschedule={canReschedule}
+                        isRescheduling={isRescheduling}
                         canCancel={canCancel}
                         isCancelling={isCancelling}
                         disabled={operationBusy || otherServiceActive}
@@ -554,12 +637,21 @@ export default function ReservationDetails({
                           setServiceAdded(false)
                           setServiceBooked(false)
                           setServiceCancelFeedback(null)
+                          setServiceRescheduleFeedback(null)
                           setBookingServiceId(service.id)
+                        }}
+                        onStartReschedule={() => {
+                          setServiceAdded(false)
+                          setServiceBooked(false)
+                          setServiceCancelFeedback(null)
+                          setServiceRescheduleFeedback(null)
+                          setReschedulingServiceId(service.id)
                         }}
                         onStartCancel={() => {
                           setServiceAdded(false)
                           setServiceBooked(false)
                           setServiceCancelFeedback(null)
+                          setServiceRescheduleFeedback(null)
                           setCancellingServiceId(service.id)
                         }}
                       >
@@ -569,6 +661,21 @@ export default function ReservationDetails({
                             service={service}
                             onServiceUpdated={handleServiceUpdated}
                             onClose={() => setBookingServiceId(null)}
+                            onRefreshReservation={() => {
+                              onUpdated?.()
+                              reload()
+                            }}
+                            onSessionExpired={onSessionExpired}
+                            onBusyChange={handleBusy}
+                          />
+                        )}
+
+                        {isRescheduling && (
+                          <ServiceReschedule
+                            reservation={reservation}
+                            service={service}
+                            onServiceRescheduled={handleServiceRescheduled}
+                            onClose={() => setReschedulingServiceId(null)}
                             onRefreshReservation={() => {
                               onUpdated?.()
                               reload()

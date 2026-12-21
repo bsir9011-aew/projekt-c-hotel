@@ -14,6 +14,7 @@ import {
   getPartnerSlots,
   partnerCodeFromType,
   partnerTypeFromCode,
+  rescheduleStayService,
 } from './stayServices'
 
 afterEach(() => {
@@ -198,4 +199,49 @@ describe('US-16 - Cancel service API', () => {
       }),
     )
   })
+})
+
+describe('US-17 - Reschedule service API', () => {
+  it('wysyła POST na endpoint bezpiecznego przeniesienia usługi', async () => {
+    const mock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({
+        id: 'svc-1',
+        status: 'CONFIRMED',
+        scheduledAt: '2026-12-23T11:00:00+01:00',
+      })),
+    )
+    vi.stubGlobal('fetch', mock)
+
+    const result = await rescheduleStayService('res-1', 'svc-1', '2026-12-23T11:00:00+01:00')
+    expect(result.scheduledAt).toBe('2026-12-23T11:00:00+01:00')
+    expect(mock).toHaveBeenCalledWith(
+      expect.stringContaining('/reservations/res-1/services/svc-1/reschedule'),
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        body: JSON.stringify({ scheduledAt: '2026-12-23T11:00:00+01:00' }),
+      }),
+    )
+  })
+
+  it.each([
+    [409, 'SLOT_TAKEN'],
+    [409, 'SERVICE_OUTSIDE_STAY'],
+    [409, 'SERVICE_TIME_CONFLICT'],
+    [503, 'PARTNER_UNAVAILABLE'],
+  ])(
+    'zachowuje błąd %i %s',
+    async (status, code) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          new Response(JSON.stringify({ code }), { status }),
+        ),
+      )
+
+      await expect(
+        rescheduleStayService('res-1', 'svc-1', '2026-12-23T11:00:00+01:00'),
+      ).rejects.toMatchObject({ status, code })
+    },
+  )
 })
