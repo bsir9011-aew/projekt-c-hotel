@@ -9,6 +9,7 @@ import ReservationEdit from './ReservationEdit'
 import ReservationCancel from './ReservationCancel'
 import ReservationCheckIn from './ReservationCheckIn'
 import ReservationCheckOut from './ReservationCheckOut'
+import ServiceSlotBooking from './ServiceSlotBooking'
 import {
   reservationStatusLabels,
   reservationSourceLabels,
@@ -36,9 +37,19 @@ type DetailsState =
 function ServiceCard({
   service,
   currency,
+  canBook,
+  isBooking,
+  disabled,
+  onStartBooking,
+  children,
 }: {
   service: StayService
   currency: string
+  canBook?: boolean
+  isBooking?: boolean
+  disabled?: boolean
+  onStartBooking?: () => void
+  children?: React.ReactNode
 }) {
   return (
     <li className="stay-service-card">
@@ -82,6 +93,21 @@ function ServiceCard({
           {rejectionLabels[service.rejectionReason]}
         </p>
       )}
+
+      {canBook && !isBooking && (
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={disabled}
+          onClick={onStartBooking}
+        >
+          {service.status === 'REJECTED'
+            ? 'Wybierz inny termin'
+            : 'Zarezerwuj termin'}
+        </button>
+      )}
+
+      {children}
     </li>
   )
 }
@@ -107,6 +133,8 @@ export default function ReservationDetails({
   const [checkedIn, setCheckedIn] = useState(false)
   const [checkOutOpen, setCheckOutOpen] = useState(false)
   const [checkedOut, setCheckedOut] = useState(false)
+  const [bookingServiceId, setBookingServiceId] = useState<string | null>(null)
+  const [serviceBooked, setServiceBooked] = useState(false)
 
   function handleBusy(busy: boolean) {
     setOperationBusy(busy)
@@ -151,6 +179,8 @@ export default function ReservationDetails({
   }, [reservationId, retry, onSessionExpired])
 
   function reload() {
+    setBookingServiceId(null)
+    setServiceBooked(false)
     setCheckOutOpen(false)
     setCheckedOut(false)
     setCheckInOpen(false)
@@ -161,6 +191,29 @@ export default function ReservationDetails({
     setSaved(false)
     setState({ kind: 'loading' })
     setRetry(previous => previous + 1)
+  }
+
+  function handleServiceUpdated(updatedService: StayService) {
+    setState(previous => {
+      if (previous.kind !== 'ready') return previous
+      return {
+        kind: 'ready',
+        reservation: {
+          ...previous.reservation,
+          services: previous.reservation.services.map(item =>
+            item.id === updatedService.id ? updatedService : item,
+          ),
+        },
+      }
+    })
+    onUpdated?.()
+
+    if (updatedService.status === 'CONFIRMED') {
+      setBookingServiceId(null)
+      setServiceBooked(true)
+    } else {
+      setServiceBooked(false)
+    }
   }
 
   function refreshReservationAfterVoucherInvalid() {
@@ -306,17 +359,60 @@ export default function ReservationDetails({
             <div className="stay-plan">
               <h4>Plan pobytu</h4>
 
+              {serviceBooked && (
+                <p role="status" className="success-message">
+                  Termin usługi został zarezerwowany.
+                </p>
+              )}
+
               {services.length === 0 ? (
                 <p>Brak usług w planie pobytu.</p>
               ) : (
                 <ul className="stay-service-list">
-                  {services.map(service => (
-                    <ServiceCard
-                      key={service.id}
-                      service={service}
-                      currency={reservation.currency}
-                    />
-                  ))}
+                  {services.map(service => {
+                    const isOpenStay =
+                      reservation.status === 'CONFIRMED' ||
+                      reservation.status === 'CHECKED_IN'
+                    const canBook =
+                      isOpenStay &&
+                      (service.status === 'TO_ORDER' ||
+                        service.status === 'REJECTED') &&
+                      !editing &&
+                      !cancelOpen &&
+                      !checkInOpen &&
+                      !checkOutOpen
+                    const isBooking = bookingServiceId === service.id
+
+                    return (
+                      <ServiceCard
+                        key={service.id}
+                        service={service}
+                        currency={reservation.currency}
+                        canBook={canBook}
+                        isBooking={isBooking}
+                        disabled={operationBusy || (bookingServiceId !== null && !isBooking)}
+                        onStartBooking={() => {
+                          setServiceBooked(false)
+                          setBookingServiceId(service.id)
+                        }}
+                      >
+                        {isBooking && (
+                          <ServiceSlotBooking
+                            reservation={reservation}
+                            service={service}
+                            onServiceUpdated={handleServiceUpdated}
+                            onClose={() => setBookingServiceId(null)}
+                            onRefreshReservation={() => {
+                              onUpdated?.()
+                              reload()
+                            }}
+                            onSessionExpired={onSessionExpired}
+                            onBusyChange={handleBusy}
+                          />
+                        )}
+                      </ServiceCard>
+                    )
+                  })}
                 </ul>
               )}
             </div>
