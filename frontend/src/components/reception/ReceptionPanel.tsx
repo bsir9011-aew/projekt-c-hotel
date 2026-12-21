@@ -10,6 +10,7 @@ import { ApiError } from '../../api/client'
 import RoomsRegistry from './RoomsRegistry'
 import ReservationsList from './ReservationsList'
 import ReceptionBooking from './ReceptionBooking'
+import RetryTasksList from './RetryTasksList'
 
 type SessionState =
   | { kind: 'checking' }
@@ -34,7 +35,7 @@ export default function ReceptionPanel({ onBack }: Props) {
   const [operationBusy, setOperationBusy] = useState(false)
 
   const [view, setView] = useState<
-    'home' | 'rooms' | 'reservations' | 'create'
+    'home' | 'rooms' | 'reservations' | 'create' | 'retry-tasks'
   >('home')
 
   const handleSessionExpired = useCallback(() => {
@@ -298,6 +299,15 @@ export default function ReceptionPanel({ onBack }: Props) {
               Nowa rezerwacja
             </button>
 
+            <button
+              type="button"
+              disabled={busy || operationBusy}
+              aria-pressed={view === 'retry-tasks'}
+              onClick={() => setView('retry-tasks')}
+            >
+              Do ponowienia
+            </button>
+
             {view !== 'home' && (
               <button
                 type="button"
@@ -336,6 +346,13 @@ export default function ReceptionPanel({ onBack }: Props) {
               onSessionExpired={handleSessionExpired}
               onBusyChange={setOperationBusy}
               onViewReservations={() => setView('reservations')}
+            />
+          )}
+
+          {view === 'retry-tasks' && !busy && (
+            <RetryTasksList
+              onSessionExpired={handleSessionExpired}
+              onBusyChange={setOperationBusy}
             />
           )}
         </section>
