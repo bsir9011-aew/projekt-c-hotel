@@ -8,6 +8,7 @@ import { ApiError } from '../../api/client'
 import ReservationEdit from './ReservationEdit'
 import ReservationCancel from './ReservationCancel'
 import ReservationCheckIn from './ReservationCheckIn'
+import ReservationCheckOut from './ReservationCheckOut'
 import {
   reservationStatusLabels,
   reservationSourceLabels,
@@ -104,6 +105,8 @@ export default function ReservationDetails({
   const [cancelled, setCancelled] = useState(false)
   const [checkInOpen, setCheckInOpen] = useState(false)
   const [checkedIn, setCheckedIn] = useState(false)
+  const [checkOutOpen, setCheckOutOpen] = useState(false)
+  const [checkedOut, setCheckedOut] = useState(false)
 
   function handleBusy(busy: boolean) {
     setOperationBusy(busy)
@@ -148,6 +151,8 @@ export default function ReservationDetails({
   }, [reservationId, retry, onSessionExpired])
 
   function reload() {
+    setCheckOutOpen(false)
+    setCheckedOut(false)
     setCheckInOpen(false)
     setCheckedIn(false)
     setCancelOpen(false)
@@ -335,7 +340,34 @@ export default function ReservationDetails({
                 </p>
               )}
 
-            {!editing && !cancelOpen && !checkInOpen &&
+            {checkedOut && (
+              <p role="status" className="success-message">
+                Gość został wymeldowany.
+              </p>
+            )}
+
+            {reservation.status === 'COMPLETED' &&
+              reservation.voucherStatus === 'SETTLED' && (
+                <p role="status" className="success-message">
+                  Voucher został rozliczony.
+                </p>
+              )}
+
+            {reservation.status === 'COMPLETED' &&
+              reservation.voucherStatus === 'SETTLEMENT_RETRY' && (
+                <p role="status" className="partner-warning">
+                  Pobyt zakończony. Rozliczenie vouchera oczekuje na ponowną próbę.
+                </p>
+              )}
+
+            {reservation.status === 'COMPLETED' &&
+              reservation.voucherStatus === 'INVALID' && (
+                <p role="alert" className="error-message">
+                  Pobyt zakończony. Voucher został oznaczony jako nieprawidłowy.
+                </p>
+              )}
+
+            {!editing && !cancelOpen && !checkInOpen && !checkOutOpen &&
               reservation.status !== 'CANCELLED' && (
               <button
                 type="button"
@@ -350,7 +382,7 @@ export default function ReservationDetails({
               </button>
             )}
 
-            {!editing && !cancelOpen && !checkInOpen &&
+            {!editing && !cancelOpen && !checkInOpen && !checkOutOpen &&
               reservation.status === 'CONFIRMED' && (
               <button
                 type="button"
@@ -361,6 +393,21 @@ export default function ReservationDetails({
                 }}
               >
                 Zamelduj gościa
+              </button>
+            )}
+
+            {!editing && !cancelOpen && !checkInOpen && !checkOutOpen &&
+              reservation.status === 'CHECKED_IN' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSaved(false)
+                  setCheckedIn(false)
+                  setCheckedOut(false)
+                  setCheckOutOpen(true)
+                }}
+              >
+                Wymelduj gościa
               </button>
             )}
 
@@ -378,7 +425,7 @@ export default function ReservationDetails({
                 </p>
               )}
 
-            {!editing && !cancelOpen && !checkInOpen &&
+            {!editing && !cancelOpen && !checkInOpen && !checkOutOpen &&
               reservation.status === 'CONFIRMED' && (
                 <button
                   type="button"
@@ -409,6 +456,29 @@ export default function ReservationDetails({
 
                   setCheckInOpen(false)
                   setCheckedIn(true)
+                  onUpdated?.()
+                }}
+                onSessionExpired={onSessionExpired}
+                onBusyChange={handleBusy}
+              />
+            )}
+
+            {checkOutOpen && (
+              <ReservationCheckOut
+                reservation={reservation}
+                onBack={() => setCheckOutOpen(false)}
+                onRefresh={() => {
+                  onUpdated?.()
+                  reload()
+                }}
+                onCheckedOut={updated => {
+                  setState({
+                    kind: 'ready',
+                    reservation: updated,
+                  })
+
+                  setCheckOutOpen(false)
+                  setCheckedOut(true)
                   onUpdated?.()
                 }}
                 onSessionExpired={onSessionExpired}

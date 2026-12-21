@@ -183,3 +183,16 @@ export function checkInReceptionReservation(
   )
 }
 
+export function checkOutReceptionReservation(
+  id: string,
+): Promise<ReceptionReservation> {
+  return apiRequest<ReceptionReservation>(
+    `/reservations/${encodeURIComponent(id)}/check-out`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+    },
+  )
+}
+
