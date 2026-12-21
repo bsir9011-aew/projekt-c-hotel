@@ -600,3 +600,68 @@ main.reception-panel {
 .reservation-details > button {
   margin: 6px 6px 6px 0;
 }
+
+.retry-tasks {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid #dce5ef;
+}
+
+.retry-tasks > h3 {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.retry-tasks > button {
+  margin-bottom: 16px;
+}
+
+.retry-tasks-list {
+  padding: 0;
+  margin: 16px 0 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+
+.retry-task-card {
+  background: #ffffff;
+  border: 1px solid #dce5ef;
+  border-left: 4px solid #b45309;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.retry-task-card h4 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  color: #193b61;
+}
+
+.retry-task-card dl {
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) 1fr;
+  gap: 8px 12px;
+  margin: 0 0 14px;
+}
+
+.retry-task-card dt {
+  color: #48576b;
+  font-weight: 600;
+}
+
+.retry-task-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .retry-task-card dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .retry-task-card dd {
+    margin-bottom: 8px;
+  }
+}
