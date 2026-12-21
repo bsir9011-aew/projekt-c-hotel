@@ -161,7 +161,9 @@ describe('US-20 - Lista operacji do ponowienia', () => {
         'Partner nadal nie odpowiada. Operacja dla rezerwacji R-000101 pozostaje na liście.',
       ),
     ).toBeTruthy()
-    expect(screen.getByText('Anulowanie usługi — R-000101')).toBeTruthy()
+    expect(
+      await screen.findByText('Anulowanie usługi — R-000101'),
+    ).toBeTruthy()
   })
 
   it('obsługuje 404 dla już zakończonej operacji i odświeża listę', async () => {
