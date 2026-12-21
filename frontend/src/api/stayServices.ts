@@ -1,5 +1,5 @@
 import { apiRequest } from './client'
-import type { PartnerCode } from './partnerOffers'
+import type { PartnerCode, PartnerService } from './partnerOffers'
 import type { PartnerType, StayService } from './portalReservation'
 
 export type PartnerSlot = {
@@ -11,8 +11,31 @@ export type PartnerSlotsResponse = {
   items: PartnerSlot[]
 }
 
+export type PartnerServicesResponse = {
+  items: PartnerService[]
+}
+
 export function partnerCodeFromType(partnerType: PartnerType): PartnerCode {
   return partnerType === 'MASSAGE_A' ? 'A' : 'B'
+}
+
+export function partnerTypeFromCode(partner: PartnerCode): PartnerType {
+  return partner === 'A' ? 'MASSAGE_A' : 'TRAINING_B'
+}
+
+export function getPartnerServices(
+  partner: PartnerCode,
+  signal?: AbortSignal,
+): Promise<PartnerServicesResponse> {
+  return apiRequest<PartnerServicesResponse>(
+    `/partners/${encodeURIComponent(partner)}/services`,
+    {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+      signal,
+    },
+  )
 }
 
 export function getPartnerSlots(
@@ -33,6 +56,25 @@ export function getPartnerSlots(
       credentials: 'include',
       cache: 'no-store',
       signal,
+    },
+  )
+}
+
+export function addStayService(
+  reservationId: string,
+  partnerType: PartnerType,
+  partnerServiceId: string,
+): Promise<StayService> {
+  return apiRequest<StayService>(
+    `/reservations/${encodeURIComponent(reservationId)}/services`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ partnerType, partnerServiceId }),
     },
   )
 }

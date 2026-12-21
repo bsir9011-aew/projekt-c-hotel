@@ -10,6 +10,7 @@ import ReservationCancel from './ReservationCancel'
 import ReservationCheckIn from './ReservationCheckIn'
 import ReservationCheckOut from './ReservationCheckOut'
 import ServiceSlotBooking from './ServiceSlotBooking'
+import ExtraServiceForm from './ExtraServiceForm'
 import {
   reservationStatusLabels,
   reservationSourceLabels,
@@ -135,6 +136,8 @@ export default function ReservationDetails({
   const [checkedOut, setCheckedOut] = useState(false)
   const [bookingServiceId, setBookingServiceId] = useState<string | null>(null)
   const [serviceBooked, setServiceBooked] = useState(false)
+  const [extraServiceOpen, setExtraServiceOpen] = useState(false)
+  const [serviceAdded, setServiceAdded] = useState(false)
 
   function handleBusy(busy: boolean) {
     setOperationBusy(busy)
@@ -179,6 +182,8 @@ export default function ReservationDetails({
   }, [reservationId, retry, onSessionExpired])
 
   function reload() {
+    setExtraServiceOpen(false)
+    setServiceAdded(false)
     setBookingServiceId(null)
     setServiceBooked(false)
     setCheckOutOpen(false)
@@ -191,6 +196,23 @@ export default function ReservationDetails({
     setSaved(false)
     setState({ kind: 'loading' })
     setRetry(previous => previous + 1)
+  }
+
+  function handleExtraServiceAdded(created: StayService) {
+    setState(previous => {
+      if (previous.kind !== 'ready') return previous
+      return {
+        kind: 'ready',
+        reservation: {
+          ...previous.reservation,
+          services: [...previous.reservation.services, created],
+        },
+      }
+    })
+    setExtraServiceOpen(false)
+    setServiceAdded(true)
+    setServiceBooked(false)
+    onUpdated?.()
   }
 
   function handleServiceUpdated(updatedService: StayService) {
@@ -359,10 +381,52 @@ export default function ReservationDetails({
             <div className="stay-plan">
               <h4>Plan pobytu</h4>
 
+              {serviceAdded && (
+                <p role="status" className="success-message">
+                  Usługa dodatkowa została dodana do planu pobytu.
+                </p>
+              )}
+
               {serviceBooked && (
                 <p role="status" className="success-message">
                   Termin usługi został zarezerwowany.
                 </p>
+              )}
+
+              {(reservation.status === 'CONFIRMED' ||
+                reservation.status === 'CHECKED_IN') &&
+                !editing &&
+                !cancelOpen &&
+                !checkInOpen &&
+                !checkOutOpen &&
+                !extraServiceOpen &&
+                bookingServiceId === null && (
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    disabled={operationBusy}
+                    onClick={() => {
+                      setServiceAdded(false)
+                      setServiceBooked(false)
+                      setExtraServiceOpen(true)
+                    }}
+                  >
+                    Dodaj usługę dodatkową
+                  </button>
+                )}
+
+              {extraServiceOpen && (
+                <ExtraServiceForm
+                  reservation={reservation}
+                  onAdded={handleExtraServiceAdded}
+                  onClose={() => setExtraServiceOpen(false)}
+                  onRefreshReservation={() => {
+                    onUpdated?.()
+                    reload()
+                  }}
+                  onSessionExpired={onSessionExpired}
+                  onBusyChange={handleBusy}
+                />
               )}
 
               {services.length === 0 ? (
@@ -380,7 +444,8 @@ export default function ReservationDetails({
                       !editing &&
                       !cancelOpen &&
                       !checkInOpen &&
-                      !checkOutOpen
+                      !checkOutOpen &&
+                      !extraServiceOpen
                     const isBooking = bookingServiceId === service.id
 
                     return (
@@ -392,6 +457,7 @@ export default function ReservationDetails({
                         isBooking={isBooking}
                         disabled={operationBusy || (bookingServiceId !== null && !isBooking)}
                         onStartBooking={() => {
+                          setServiceAdded(false)
                           setServiceBooked(false)
                           setBookingServiceId(service.id)
                         }}

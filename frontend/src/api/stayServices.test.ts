@@ -7,9 +7,12 @@ import {
 } from 'vitest'
 
 import {
+  addStayService,
   bookStayService,
+  getPartnerServices,
   getPartnerSlots,
   partnerCodeFromType,
+  partnerTypeFromCode,
 } from './stayServices'
 
 afterEach(() => {
@@ -110,4 +113,65 @@ describe('US-13 / US-15 - Stay services API', () => {
       ).rejects.toMatchObject({ status, code })
     },
   )
+})
+
+describe('US-14 - Extra service API', () => {
+  it('mapuje kod partnera A/B na PartnerType', () => {
+    expect(partnerTypeFromCode('A')).toBe('MASSAGE_A')
+    expect(partnerTypeFromCode('B')).toBe('TRAINING_B')
+  })
+
+  it('pobiera aktualny katalog usług partnera', async () => {
+    const mock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({
+        items: [{
+          id: 'B-FIT-45',
+          name: 'Trening personalny',
+          description: 'Trening 45 minut.',
+          durationMinutes: 45,
+          price: 150,
+          currency: 'PLN',
+          imageUrl: null,
+        }],
+      })),
+    )
+    vi.stubGlobal('fetch', mock)
+
+    const result = await getPartnerServices('B')
+    expect(result.items[0].name).toBe('Trening personalny')
+    expect(mock).toHaveBeenCalledWith(
+      expect.stringContaining('/partners/B/services'),
+      expect.objectContaining({
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      }),
+    )
+  })
+
+  it('wysyła POST dodania usługi dodatkowej', async () => {
+    const mock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({
+        id: 'svc-new',
+        partnerType: 'TRAINING_B',
+        source: 'EXTRA',
+        status: 'TO_ORDER',
+      }), { status: 201 }),
+    )
+    vi.stubGlobal('fetch', mock)
+
+    const created = await addStayService('res-1', 'TRAINING_B', 'B-FIT-45')
+    expect(created.status).toBe('TO_ORDER')
+    expect(mock).toHaveBeenCalledWith(
+      expect.stringContaining('/reservations/res-1/services'),
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        body: JSON.stringify({
+          partnerType: 'TRAINING_B',
+          partnerServiceId: 'B-FIT-45',
+        }),
+      }),
+    )
+  })
 })
