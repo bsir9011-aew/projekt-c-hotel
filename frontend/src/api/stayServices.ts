@@ -97,3 +97,17 @@ export function bookStayService(
     },
   )
 }
+
+export function cancelStayService(
+  reservationId: string,
+  serviceId: string,
+): Promise<StayService> {
+  return apiRequest<StayService>(
+    `/reservations/${encodeURIComponent(reservationId)}/services/${encodeURIComponent(serviceId)}/cancel`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+    },
+  )
+}

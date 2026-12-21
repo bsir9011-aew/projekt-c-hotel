@@ -9,6 +9,7 @@ import {
 import {
   addStayService,
   bookStayService,
+  cancelStayService,
   getPartnerServices,
   getPartnerSlots,
   partnerCodeFromType,
@@ -171,6 +172,29 @@ describe('US-14 - Extra service API', () => {
           partnerType: 'TRAINING_B',
           partnerServiceId: 'B-FIT-45',
         }),
+      }),
+    )
+  })
+})
+
+describe('US-16 - Cancel service API', () => {
+  it('wysyła POST na endpoint anulowania pojedynczej usługi', async () => {
+    const mock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({
+        id: 'svc-1',
+        status: 'CANCELLED',
+      })),
+    )
+    vi.stubGlobal('fetch', mock)
+
+    const result = await cancelStayService('res-1', 'svc-1')
+    expect(result.status).toBe('CANCELLED')
+    expect(mock).toHaveBeenCalledWith(
+      expect.stringContaining('/reservations/res-1/services/svc-1/cancel'),
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        cache: 'no-store',
       }),
     )
   })
