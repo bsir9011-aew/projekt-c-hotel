@@ -158,3 +158,28 @@ export function cancelReceptionReservation(
     },
   )
 }
+
+export type CheckInReservationRequest = {
+  conditional?: boolean
+}
+
+export function checkInReceptionReservation(
+  id: string,
+  request: CheckInReservationRequest = {},
+): Promise<ReceptionReservation> {
+  return apiRequest<ReceptionReservation>(
+    `/reservations/${encodeURIComponent(id)}/check-in`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        conditional: Boolean(request.conditional),
+      }),
+    },
+  )
+}
+

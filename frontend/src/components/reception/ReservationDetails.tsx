@@ -7,6 +7,7 @@ import type { StayService } from '../../api/portalReservation'
 import { ApiError } from '../../api/client'
 import ReservationEdit from './ReservationEdit'
 import ReservationCancel from './ReservationCancel'
+import ReservationCheckIn from './ReservationCheckIn'
 import {
   reservationStatusLabels,
   reservationSourceLabels,
@@ -101,6 +102,8 @@ export default function ReservationDetails({
   const [saved, setSaved] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [cancelled, setCancelled] = useState(false)
+  const [checkInOpen, setCheckInOpen] = useState(false)
+  const [checkedIn, setCheckedIn] = useState(false)
 
   function handleBusy(busy: boolean) {
     setOperationBusy(busy)
@@ -145,12 +148,30 @@ export default function ReservationDetails({
   }, [reservationId, retry, onSessionExpired])
 
   function reload() {
+    setCheckInOpen(false)
+    setCheckedIn(false)
     setCancelOpen(false)
     setCancelled(false)
     setEditing(false)
     setSaved(false)
     setState({ kind: 'loading' })
     setRetry(previous => previous + 1)
+  }
+
+  function refreshReservationAfterVoucherInvalid() {
+    getReceptionReservation(reservationId)
+      .then(updated => {
+        setState({ kind: 'ready', reservation: updated })
+        onUpdated?.()
+      })
+      .catch(error => {
+        if (
+          error instanceof ApiError &&
+          error.status === 401
+        ) {
+          onSessionExpired()
+        }
+      })
   }
 
   return (
@@ -301,7 +322,21 @@ export default function ReservationDetails({
               </p>
             )}
 
-            {!editing && !cancelOpen && reservation.status !== 'CANCELLED' && (
+            {checkedIn && (
+              <p role="status" className="success-message">
+                Gość został zameldowany.
+              </p>
+            )}
+
+            {checkedIn &&
+              reservation.voucherStatus === 'PENDING_VERIFICATION' && (
+                <p role="status" className="partner-warning">
+                  Zameldowanie warunkowe. Voucher nadal oczekuje na weryfikację.
+                </p>
+              )}
+
+            {!editing && !cancelOpen && !checkInOpen &&
+              reservation.status !== 'CANCELLED' && (
               <button
                 type="button"
                 onClick={() => {
@@ -312,6 +347,20 @@ export default function ReservationDetails({
                 {reservation.status === 'CONFIRMED'
                   ? 'Edytuj rezerwację'
                   : 'Edytuj uwagi'}
+              </button>
+            )}
+
+            {!editing && !cancelOpen && !checkInOpen &&
+              reservation.status === 'CONFIRMED' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSaved(false)
+                  setCheckedIn(false)
+                  setCheckInOpen(true)
+                }}
+              >
+                Zamelduj gościa
               </button>
             )}
 
@@ -329,7 +378,7 @@ export default function ReservationDetails({
                 </p>
               )}
 
-            {!editing && !cancelOpen &&
+            {!editing && !cancelOpen && !checkInOpen &&
               reservation.status === 'CONFIRMED' && (
                 <button
                   type="button"
@@ -342,6 +391,30 @@ export default function ReservationDetails({
                   Anuluj rezerwację
                 </button>
               )}
+
+            {checkInOpen && (
+              <ReservationCheckIn
+                reservation={reservation}
+                onBack={() => setCheckInOpen(false)}
+                onRefresh={() => {
+                  onUpdated?.()
+                  reload()
+                }}
+                onVoucherInvalidated={refreshReservationAfterVoucherInvalid}
+                onCheckedIn={updated => {
+                  setState({
+                    kind: 'ready',
+                    reservation: updated,
+                  })
+
+                  setCheckInOpen(false)
+                  setCheckedIn(true)
+                  onUpdated?.()
+                }}
+                onSessionExpired={onSessionExpired}
+                onBusyChange={handleBusy}
+              />
+            )}
 
             {cancelOpen && (
               <ReservationCancel
